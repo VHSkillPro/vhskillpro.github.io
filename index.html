@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Da Nang Trip Photo Slides</title>
+  <style>
+    :root {
+      --stage-bg: #070706;
+      --slide-bg: #090907;
+      --caption-bg: rgba(7, 7, 6, 0.72);
+      --caption-line: #f0b44e;
+      --caption-text: #fff8ec;
+      --caption-muted: #e4d3b6;
+      --hairline: rgba(255, 248, 236, 0.18);
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ===========================================
+       FIXED 16:9 STAGE: MANDATORY BASE STYLES
+       Slides are authored at 1920x1080 and scaled as a whole.
+       =========================================== */
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+
+    .deck-viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+
+    .deck-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      background: var(--slide-bg, #fff);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      display: block;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background: var(--slide-bg, #fff);
+      transition: opacity 480ms var(--ease-out-expo), visibility 480ms var(--ease-out-expo);
+    }
+
+    .slide.active,
+    .slide.visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+
+    img, video, canvas, svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    @media print {
+      html, body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+      }
+
+      .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+      }
+
+      .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+      }
+
+      .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+      }
+
+      .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .click-layer {
+        display: none !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      color: var(--caption-text);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .slide::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 18%),
+        linear-gradient(0deg, rgba(0, 0, 0, 0.45), transparent 42%);
+    }
+
+    .photo-grid {
+      position: absolute;
+      inset: 54px 54px 176px;
+      display: grid;
+      gap: 18px;
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 640ms var(--ease-out-expo), transform 640ms var(--ease-out-expo);
+    }
+
+    .slide.active .photo-grid {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .grid-two {
+      grid-template-columns: 1.35fr 0.85fr;
+      grid-template-rows: 1fr;
+    }
+
+    .grid-three {
+      grid-template-columns: 1.25fr 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    .grid-four {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+
+    .tile {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      background: #11100e;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.35);
+    }
+
+    .tile.feature {
+      grid-row: span 2;
+    }
+
+    .tile img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: center;
+      filter: saturate(1.03) contrast(1.02);
+      transform: scale(1.012);
+      transition: transform 900ms var(--ease-out-expo);
+    }
+
+    .slide.active .tile img {
+      transform: scale(1);
+    }
+
+    .tile.portrait img,
+    .tile.contain img {
+      object-fit: contain;
+      padding: 18px;
+      background: #11100e;
+    }
+
+    .tile.focus-top img {
+      object-position: center top;
+    }
+
+    .tile.focus-bottom img {
+      object-position: center bottom;
+    }
+
+    .tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, 0.72)),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 45%);
+    }
+
+    .photo-label {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 18px;
+      z-index: 2;
+      color: var(--caption-text);
+      font-family: "Trebuchet MS", Verdana, sans-serif;
+      font-size: 25px;
+      line-height: 1.1;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.78);
+    }
+
+    .tile.small-label .photo-label {
+      font-size: 23px;
+    }
+
+    .slide-caption {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      bottom: 48px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-height: 86px;
+      padding: 20px 28px 22px;
+      border-left: 8px solid var(--caption-line);
+      background: var(--caption-bg);
+      box-shadow: 0 22px 74px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 620ms var(--ease-out-expo) 140ms, transform 620ms var(--ease-out-expo) 140ms;
+    }
+
+    .slide.active .slide-caption {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .slide-caption h1 {
+      flex: 0 0 auto;
+      max-width: 690px;
+      margin: 0;
+      color: var(--caption-text);
+      font-size: 50px;
+      line-height: 1.02;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-wrap: balance;
+    }
+
+    .slide-caption p {
+      margin: 0;
+      color: var(--caption-muted);
+      font-family: "Trebuchet MS", Verdana, sans-serif;
+      font-size: 25px;
+      line-height: 1.24;
+      letter-spacing: 0.035em;
+      text-transform: uppercase;
+    }
+
+    .solo-photo {
+      position: absolute;
+      inset: 54px 54px 176px;
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      background: #11100e;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 640ms var(--ease-out-expo), transform 640ms var(--ease-out-expo);
+    }
+
+    .slide.active .solo-photo {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .solo-photo img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: center;
+      filter: saturate(1.03) contrast(1.02);
+    }
+
+    .thanks-slide::before {
+      z-index: 1;
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.18) 46%, rgba(0, 0, 0, 0.72)),
+        radial-gradient(circle at 50% 42%, rgba(240, 180, 78, 0.2), transparent 36%);
+    }
+
+    .thanks-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      filter: saturate(1.02) contrast(1.02) brightness(0.58);
+      transform: scale(1.018);
+      transition: transform 900ms var(--ease-out-expo);
+    }
+
+    .slide.active .thanks-bg {
+      transform: scale(1);
+    }
+
+    .thanks-message {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 96px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 640ms var(--ease-out-expo) 120ms, transform 640ms var(--ease-out-expo) 120ms;
+    }
+
+    .slide.active .thanks-message {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .thanks-message h1 {
+      margin: 0;
+      color: var(--caption-text);
+      font-size: 108px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-shadow: 0 10px 42px rgba(0, 0, 0, 0.72);
+    }
+
+    .thanks-message p {
+      margin: 28px 0 0;
+      color: var(--caption-muted);
+      font-family: "Trebuchet MS", Verdana, sans-serif;
+      font-size: 34px;
+      line-height: 1.2;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+    }
+
+    .click-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="deck-viewport" aria-label="Da Nang trip photo presentation">
+    <div class="deck-stage" id="deckStage">
+      <section class="slide active" aria-label="Hai Van Pass and Coffee Stop">
+        <div class="photo-grid grid-two">
+          <figure class="tile">
+            <img src="places/deo-hai-van.jpg" alt="Hai Van Pass">
+            <figcaption class="photo-label">Hai Van Pass</figcaption>
+          </figure>
+          <figure class="tile portrait">
+            <img src="coffees/doi-cuu-coffee.jfif" alt="Doi Cuu Coffee on Hai Van Pass">
+            <figcaption class="photo-label">Doi Cuu Coffee</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Hai Van Pass & Coffee Stop</h1>
+          <p>A scenic ride from Hue to Da Nang</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Road Into Da Nang and Lunch">
+        <div class="photo-grid grid-four">
+          <figure class="tile">
+            <img src="places/bien-nguyen-tat-thanh.jpg" alt="Nguyen Tat Thanh Beach">
+            <figcaption class="photo-label">Nguyen Tat Thanh Beach</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="foods/banh-trang-cuon-thit-heo.jpg" alt="Pork rice paper rolls">
+            <figcaption class="photo-label">Pork Rice Paper Rolls</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="foods/mi-quang.png" alt="Mi Quang">
+            <figcaption class="photo-label">Mi Quang</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="foods/bun-cha-ca-da-nang.jpeg" alt="Fish cake noodle soup">
+            <figcaption class="photo-label">Fish Cake Noodle Soup</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Road Into Da Nang & Lunch</h1>
+          <p>The coastal road and local dishes for lunch</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Hotel and My Khe Beach">
+        <div class="photo-grid grid-two">
+          <figure class="tile">
+            <img src="hotels/moonlight-hotel-da-nang.jpg" alt="Moonlight Hotel in Da Nang">
+            <figcaption class="photo-label">Moonlight Hotel</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/bien_my_khe_da_nang.webp" alt="My Khe Beach">
+            <figcaption class="photo-label">My Khe Beach</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Hotel & My Khe Beach</h1>
+          <p>Check in, rest, and swim by the sea</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Evening Food">
+        <div class="photo-grid grid-three">
+          <figure class="tile">
+            <img src="foods/banh_trang_kep_da_nang.png" alt="Grilled rice paper">
+            <figcaption class="photo-label">Grilled Rice Paper</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="foods/goi-ca-nam-o.jpg" alt="Nam O fish salad">
+            <figcaption class="photo-label">Nam O Fish Salad</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="foods/hai-san-da-nang.jfif" alt="Da Nang seafood">
+            <figcaption class="photo-label">Da Nang Seafood</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Evening Food</h1>
+          <p>Famous dishes to try in Da Nang</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Da Nang At Night">
+        <div class="photo-grid grid-four">
+          <figure class="tile">
+            <img src="places/cau-rong.webp" alt="Dragon Bridge">
+            <figcaption class="photo-label">Dragon Bridge</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/cau-song-han.jpg" alt="Han River Bridge">
+            <figcaption class="photo-label">Han River Bridge</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/cho-dem-son-tra.webp" alt="Son Tra Night Market">
+            <figcaption class="photo-label">Son Tra Night Market</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/cau-tinh-yeu-da-nang.jpg" alt="Love Bridge in Da Nang">
+            <figcaption class="photo-label">Love Bridge</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Da Nang At Night</h1>
+          <p>Bridges, market lights, and the Dragon Bridge show</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Son Tra Peninsula">
+        <div class="photo-grid grid-three">
+          <figure class="tile">
+            <img src="places/chua-linh-ung.jpg" alt="Linh Ung Pagoda">
+            <figcaption class="photo-label">Linh Ung Pagoda</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/dinh-ban-co.jfif" alt="Ban Co Peak">
+            <figcaption class="photo-label">Ban Co Peak</figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="places/nha-vong-canh-son-tra.jpg" alt="Vong Canh House on Son Tra Peninsula">
+            <figcaption class="photo-label">Vong Canh House</figcaption>
+          </figure>
+        </div>
+        <div class="slide-caption">
+          <h1>Son Tra Peninsula</h1>
+          <p>A peaceful place with mountains, trees, and the sea</p>
+        </div>
+      </section>
+
+      <section class="slide" aria-label="Back To Hue">
+        <figure class="solo-photo">
+          <img src="places/deo-hai-van.jpg" alt="Hai Van Pass on the way back to Hue">
+          <figcaption class="photo-label">Hai Van Pass</figcaption>
+        </figure>
+        <div class="slide-caption">
+          <h1>Back To Hue</h1>
+          <p>Fresh air, photos, and good memories on the way home</p>
+        </div>
+      </section>
+
+      <section class="slide thanks-slide" aria-label="Thanks for listening">
+        <img class="thanks-bg" src="places/cau-rong.webp" alt="Dragon Bridge in Da Nang">
+        <div class="thanks-message">
+          <h1>Thanks for listening</h1>
+          <p>My trip to Da Nang</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="click-layer" id="clickLayer" aria-hidden="true"></div>
+
+  <script>
+    class SlidePresentation {
+      constructor() {
+        this.stage = document.getElementById("deckStage");
+        this.slides = Array.from(document.querySelectorAll(".slide"));
+        this.index = 0;
+        this.wheelLocked = false;
+        this.touchStartX = 0;
+        this.touchStartY = 0;
+
+        this.bindEvents();
+        this.scaleStage();
+        this.update();
+      }
+
+      bindEvents() {
+        window.addEventListener("resize", () => this.scaleStage());
+
+        document.addEventListener("keydown", (event) => {
+          const nextKeys = ["ArrowRight", "ArrowDown", "PageDown", " "];
+          const prevKeys = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"];
+
+          if (nextKeys.includes(event.key)) {
+            event.preventDefault();
+            this.next();
+          }
+
+          if (prevKeys.includes(event.key)) {
+            event.preventDefault();
+            this.previous();
+          }
+
+          if (event.key === "Home") {
+            event.preventDefault();
+            this.goTo(0);
+          }
+
+          if (event.key === "End") {
+            event.preventDefault();
+            this.goTo(this.slides.length - 1);
+          }
+        });
+
+        document.getElementById("clickLayer").addEventListener("click", (event) => {
+          event.clientX < window.innerWidth / 2 ? this.previous() : this.next();
+        });
+
+        window.addEventListener("wheel", (event) => {
+          event.preventDefault();
+          if (this.wheelLocked || Math.abs(event.deltaY) < 24) return;
+          this.wheelLocked = true;
+          event.deltaY > 0 ? this.next() : this.previous();
+          window.setTimeout(() => {
+            this.wheelLocked = false;
+          }, 560);
+        }, { passive: false });
+
+        window.addEventListener("touchstart", (event) => {
+          const touch = event.touches[0];
+          this.touchStartX = touch.clientX;
+          this.touchStartY = touch.clientY;
+        }, { passive: true });
+
+        window.addEventListener("touchend", (event) => {
+          const touch = event.changedTouches[0];
+          const dx = touch.clientX - this.touchStartX;
+          const dy = touch.clientY - this.touchStartY;
+
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+            dx < 0 ? this.next() : this.previous();
+          }
+        }, { passive: true });
+      }
+
+      scaleStage() {
+        const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+        const left = (window.innerWidth - 1920 * scale) / 2;
+        const top = (window.innerHeight - 1080 * scale) / 2;
+        this.stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+      }
+
+      goTo(nextIndex) {
+        this.index = Math.max(0, Math.min(nextIndex, this.slides.length - 1));
+        this.update();
+      }
+
+      next() {
+        this.goTo(this.index + 1);
+      }
+
+      previous() {
+        this.goTo(this.index - 1);
+      }
+
+      update() {
+        this.slides.forEach((slide, slideIndex) => {
+          const isActive = slideIndex === this.index;
+          slide.classList.toggle("active", isActive);
+          slide.classList.toggle("visible", isActive);
+          slide.setAttribute("aria-hidden", String(!isActive));
+        });
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      new SlidePresentation();
+    });
+  </script>
+</body>
+</html>
